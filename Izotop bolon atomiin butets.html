@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Изотоп ба Атомын Бүтэц</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --proton: #ff4757;
+            --proton-glow: rgba(255, 71, 87, 0.4);
+            --neutron: #94a3b8;
+            --neutron-glow: rgba(148, 163, 184, 0.3);
+            --electron: #38bdf8;
+            --electron-glow: rgba(56, 189, 248, 0.5);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            overflow-x: hidden;
+            padding: 12px;
+        }
+
+        /* Дээд хэсэг: Оноо болон Үе */
+        .header {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 10px 16px;
+            border-radius: 16px;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .stat-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .stat-badge {
+            background: rgba(255,255,255,0.1);
+            padding: 4px 10px;
+            border-radius: 10px;
+            color: var(--electron);
+        }
+
+        /* Зорилтот Изотопын карт */
+        .target-box {
+            width: 100%;
+            max-width: 600px;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #3b82f6;
+            border-radius: 20px;
+            padding: 12px 20px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+
+        .target-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #60a5fa;
+            margin-bottom: 2px;
+        }
+
+        .target-name {
+            font-size: 1.4rem;
+            font-weight: 800;
+        }
+
+        .target-symbol-box {
+            display: flex;
+            align-items: center;
+            background: rgba(59, 130, 246, 0.15);
+            padding: 6px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(59, 130, 246, 0.4);
+        }
+
+        .nuclide-numbers {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            font-size: 0.85rem;
+            font-weight: 700;
+            line-height: 1.1;
+            margin-right: 4px;
+            color: #93c5fd;
+        }
+
+        .nuclide-symbol {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        /* Атомын дүрслэл (Canvas + Төлөвийн тэмдэг) */
+        .stage-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            flex-grow: 1;
+            min-height: 260px;
+            max-height: 360px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 8px 0;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Одоогийн атомын үзүүлэлтүүд (Зүүн ба Баруун буланд) */
+        .live-symbol {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(6px);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .live-badges {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+
+        .badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .badge-neutral { background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.4); }
+        .badge-ion { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+        .badge-stable { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+        .badge-unstable { 
+            background: rgba(239, 68, 68, 0.25); 
+            color: #fca5a5; 
+            border-color: rgba(239, 68, 68, 0.6);
+            animation: pulse-danger 1.5s infinite;
+        }
+
+        @keyframes pulse-danger {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+            50% { transform: scale(1.04); box-shadow: 0 0 12px rgba(239, 68, 68, 0.5); }
+        }
+
+        /* Удирдлагын хэсэг (p+, n0, e-) */
+        .controls-wrapper {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .particles-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .particle-card {
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 18px;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            transition: border-color 0.3s, transform 0.2s;
+        }
+
+        .particle-card.error-highlight {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.15);
+            animation: shake 0.4s ease-in-out;
+        }
+
+        .particle-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot-p { background: var(--proton); box-shadow: 0 0 8px var(--proton); }
+        .dot-n { background: var(--neutron); box-shadow: 0 0 8px var(--neutron); }
+        .dot-e { background: var(--electron); box-shadow: 0 0 8px var(--electron); }
+
+        .counter-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 0 4px;
+        }
+
+        .btn-adjust {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+
+        .btn-adjust:active {
+            transform: scale(0.9);
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .count-val {
+            font-size: 1.3rem;
+            font-weight: 800;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        /* Шалгах болон Цэвэрлэх товч */
+        .action-row {
+            display: grid;
+            grid-template-columns: 1fr 2.5fr;
+            gap: 10px;
+        }
+
+        .btn-action {
+            padding: 14px;
+            border-radius: 16px;
+            border: none;
+            font-family: inherit;
+            font-size: 1.05rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-reset {
+            background: var(--card-bg);
+            color: var(--text-muted);
+            border: 1px solid var(--card-border);
+        }
+        .btn-reset:active { transform: scale(0.96); }
+
+        .btn-check {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        .btn-check:active { transform: scale(0.97); }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
+        }
+
+        /* Ялалтын дэлгэц */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 17, 32, 0.88);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 20px;
+        }
+
+        .modal-box {
+            background: var(--card-bg);
+            border: 2px solid var(--success);
+            border-radius: 24px;
+            padding: 30px 24px;
+            text-align: center;
+            max-width: 360px;
+            width: 100%;
+            box-shadow: 0 10px 40px rgba(16, 185, 129, 0.3);
+        }
+
+        .modal-icon { font-size: 3.5rem; margin-bottom: 10px; }
+        .modal-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 8px; color: #34d399; }
+        .modal-score { font-size: 1.2rem; font-weight: 700; margin-bottom: 20px; color: #fff; }
+
+        @media (max-width: 400px) {
+            .target-name { font-size: 1.15rem; }
+            .btn-adjust { width: 32px; height: 34px; font-size: 1.2rem; }
+            .particle-header { font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Дээд мэдээллийн хэсэг -->
+    <div class="header">
+        <div class="stat-pill">
+            <span>Үе:</span>
+            <span class="stat-badge" id="level-display">1 / 10</span>
+        </div>
+        <div class="stat-pill">
+            <span>🔥</span>
+            <span id="streak-display">0</span>
+        </div>
+        <div class="stat-pill">
+            <span>Оноо:</span>
+            <span class="stat-badge" id="score-display" style="color: #34d399;">0</span>
+        </div>
+    </div>
+
+    <!-- Зорилтот Изотоп -->
+    <div class="target-box" id="target-card">
+        <div>
+            <div class="target-title">Угсрах Изотоп</div>
+            <div class="target-name" id="target-name">Устөрөгч-1</div>
+        </div>
+        <div class="target-symbol-box">
+            <div class="nuclide-numbers">
+                <span id="target-mass">1</span>
+                <span id="target-atomic">1</span>
+            </div>
+            <div class="nuclide-symbol" id="target-symbol">H</div>
+        </div>
+    </div>
+
+    <!-- Атомын хөдөлгөөнт загвар -->
+    <div class="stage-container">
+        <!-- Одоогийн тэмдэглэгээ -->
+        <div class="live-symbol">
+            <div class="nuclide-numbers" style="color: #cbd5e1;">
+                <span id="live-mass">0</span>
+                <span id="live-atomic">0</span>
+            </div>
+            <div class="nuclide-symbol" id="live-symbol" style="font-size: 1.5rem;">?</div>
+            <sup id="live-charge-sup" style="font-weight: 800; color: #fbbf24; margin-left: 2px; font-size: 0.9rem;"></sup>
+        </div>
+
+        <!-- Цэнэг ба Тогтвортой байдлын тэмдэг -->
+        <div class="live-badges">
+            <div class="badge badge-neutral" id="badge-charge">Саармаг</div>
+            <div class="badge badge-stable" id="badge-stability">Хоосон</div>
+        </div>
+
+        <canvas id="atomCanvas"></canvas>
+    </div>
+
+    <!-- Удирдлагын товчлуурууд -->
+    <div class="controls-wrapper">
+        <div class="particles-grid">
+            <!-- Протон -->
+            <div class="particle-card" id="card-p">
+                <div class="particle-header">
+                    <span class="dot dot-p"></span>
+                    <span>Протон (p⁺)</span>
+                </div>
+                <div class="counter-row">
+                    <button class="btn-adjust" onclick="updateParticle('p', -1)">−</button>
+                    <span class="count-val" id="count-p">0</span>
+                    <button class="btn-adjust" onclick="updateParticle('p', 1)">+</button>
+                </div>
+            </div>
+
+            <!-- Нейтрон -->
+            <div class="particle-card" id="card-n">
+                <div class="particle-header">
+                    <span class="dot dot-n"></span>
+                    <span>Нейтрон (n⁰)</span>
+                </div>
+                <div class="counter-row">
+                    <button class="btn-adjust" onclick="updateParticle('n', -1)">−</button>
+                    <span class="count-val" id="count-n">0</span>
+                    <button class="btn-adjust" onclick="updateParticle('n', 1)">+</button>
+                </div>
+            </div>
+
+            <!-- Электрон -->
+            <div class="particle-card" id="card-e">
+                <div class="particle-header">
+                    <span class="dot dot-e"></span>
+                    <span>Электрон (e⁻)</span>
+                </div>
+                <div class="counter-row">
+                    <button class="btn-adjust" onclick="updateParticle('e', -1)">−</button>
+                    <span class="count-val" id="count-e">0</span>
+                    <button class="btn-adjust" onclick="updateParticle('e', 1)">+</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button class="btn-action btn-reset" onclick="resetAtom()">↺</button>
+            <button class="btn-action btn-check" onclick="checkAnswer()">✓ Шалгах</button>
+        </div>
+    </div>
+
+    <!-- Тоглоом дуусах цонх -->
+    <div class="modal-overlay" id="win-modal">
+        <div class="modal-box">
+            <div class="modal-icon">⚛️🏆</div>
+            <div class="modal-title">Баяр хүргэе!</div>
+            <div class="modal-score" id="final-score-text">Нийт оноо: 1000</div>
+            <button class="btn-action btn-check" style="width: 100%;" onclick="restartGame()">Дахин тоглох</button>
+        </div>
+    </div>
+
+    <script>
+        // Элементүүдийн үелэх систем (1-10)
+        const ELEMENTS = [
+            { sym: "?", name: "Хоосон", stableN: [] },
+            { sym: "H", name: "Устөрөгч", stableN: [0, 1] },
+            { sym: "He", name: "Гелий", stableN: [1, 2] },
+            { sym: "Li", name: "Лити", stableN: [3, 4] },
+            { sym: "Be", name: "Берилли", stableN: [5] },
+            { sym: "B", name: "Бор", stableN: [5, 6] },
+            { sym: "C", name: "Карбон", stableN: [6, 7] },
+            { sym: "N", name: "Азот", stableN: [7, 8] },
+            { sym: "O", name: "Хүчилтөрөгч", stableN: [8, 9, 10] },
+            { sym: "F", name: "Фтор", stableN: [10] },
+            { sym: "Ne", name: "Неон", stableN: [10, 11, 12] }
+        ];
+
+        // 10 үеийн даалгаврууд (Изотопууд)
+        const LEVELS = [
+            { name: "Устөрөгч-1 (Протий)", sym: "H", p: 1, n: 0, e: 1 },
+            { name: "Устөрөгч-2 (Дейтерий)", sym: "H", p: 1, n: 1, e: 1 },
+            { name: "Устөрөгч-3 (Тритий)", sym: "H", p: 1, n: 2, e: 1 },
+            { name: "Гелий-4", sym: "He", p: 2, n: 2, e: 2 },
+            { name: "Лити-7", sym: "Li", p: 3, n: 4, e: 3 },
+            { name: "Карбон-12", sym: "C", p: 6, n: 6, e: 6 },
+            { name: "Карбон-14 (Цацраг идэвхт)", sym: "C", p: 6, n: 8, e: 6 },
+            { name: "Азот-15", sym: "N", p: 7, n: 8, e: 7 },
+            { name: "Хүчилтөрөгч-16", sym: "O", p: 8, n: 8, e: 8 },
+            { name: "Хүчилтөрөгч-18", sym: "O", p: 8, n: 10, e: 8 }
+        ];
+
+        let state = {
+            level: 0,
+            score: 0,
+            streak: 0,
+            p: 0,
+            n: 0,
+            e: 0,
+            nucleons: [], // Цөм доторх бөөмсийн байрлал
+            particles: [], // Баярын салют
+            angle: 0
+        };
+
+        const MAX_PARTICLES = 12;
+        const canvas = document.getElementById('atomCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Canvas хэмжээг дэлгэцэнд тааруулах
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Үеийг ачаалах
+        function loadLevel(idx) {
+            const lvl = LEVELS[idx];
+            document.getElementById('level-display').textContent = `${idx + 1} / ${LEVELS.length}`;
+            document.getElementById('target-name').textContent = lvl.name;
+            document.getElementById('target-symbol').textContent = lvl.sym;
+            document.getElementById('target-mass').textContent = lvl.p + lvl.n;
+            document.getElementById('target-atomic').textContent = lvl.p;
+            resetAtom();
+        }
+
+        // Бөөм нэмэх/хасах
+        function updateParticle(type, delta) {
+            clearErrorHighlights();
+            if (state[type] + delta < 0 || state[type] + delta > MAX_PARTICLES) return;
+            state[type] += delta;
+            
+            if (type === 'p' || type === 'n') {
+                rebuildNucleus();
+            }
+            updateUI();
+        }
+
+        // Атомыг тэглэх
+        function resetAtom() {
+            clearErrorHighlights();
+            state.p = 0;
+            state.n = 0;
+            state.e = 0;
+            state.nucleons = [];
+            updateUI();
+        }
+
+        // Цөмийн бөөмсийг спираль хэлбэрээр нягт өрөх
+        function rebuildNucleus() {
+            let list = [];
+            for (let i = 0; i < state.p; i++) list.push('p');
+            for (let i = 0; i < state.n; i++) list.push('n');
+
+            // Протон, нейтроныг хольж жигд харагдуулах
+            list.sort((a, b) => (a === b ? 0 : Math.sin(list.length) > 0 ? 1 : -1));
+
+            state.nucleons = list.map((type, i) => {
+                if (i === 0) return { type, x: 0, y: 0 };
+                const angle = i * 2.39996; // Алтан өнцөг (Golden angle)
+                const radius = 6.5 * Math.sqrt(i);
+                return {
+                    type,
+                    x: Math.cos(angle) * radius,
+                    y: Math.sin(angle) * radius
+                };
+            });
+        }
+
+        // Дэлгэц дээрх тоо болон төлөвийг шинэчлэх
+        function updateUI() {
+            document.getElementById('count-p').textContent = state.p;
+            document.getElementById('count-n').textContent = state.n;
+            document.getElementById('count-e').textContent = state.e;
+
+            const mass = state.p + state.n;
+            const elem = ELEMENTS[state.p] || ELEMENTS[0];
+
+            document.getElementById('live-mass').textContent = mass;
+            document.getElementById('live-atomic').textContent = state.p;
+            document.getElementById('live-symbol').textContent = elem.sym;
+
+            // Цэнэг тооцоолох
+            const charge = state.p - state.e;
+            const chargeBadge = document.getElementById('badge-charge');
+            const chargeSup = document.getElementById('live-charge-sup');
+
+            if (state.p === 0 && state.e === 0) {
+                chargeBadge.textContent = "Саармаг";
+                chargeBadge.className = "badge badge-neutral";
+                chargeSup.textContent = "";
+            } else if (charge === 0) {
+                chargeBadge.textContent = "Саармаг атом";
+                chargeBadge.className = "badge badge-neutral";
+                chargeSup.textContent = "";
+            } else {
+                const sign = charge > 0 ? "+" : "−";
+                const absC = Math.abs(charge) > 1 ? Math.abs(charge) : "";
+                chargeBadge.textContent = charge > 0 ? `Ион (${absC}+)` : `Ион (${absC}−)`;
+                chargeBadge.className = "badge badge-ion";
+                chargeSup.textContent = `${absC}${sign}`;
+            }
+
+            // Тогтвортой эсэхийг шалгах
+            const stabBadge = document.getElementById('badge-stability');
+            if (state.p === 0) {
+                stabBadge.textContent = "Цөмгүй";
+                stabBadge.className = "badge badge-stable";
+            } else if (elem.stableN.includes(state.n)) {
+                stabBadge.textContent = "Тогтвортой";
+                stabBadge.className = "badge badge-stable";
+            } else {
+                stabBadge.textContent = "☢ Цацраг идэвхт";
+                stabBadge.className = "badge badge-unstable";
+            }
+        }
+
+        function clearErrorHighlights() {
+            ['p', 'n', 'e'].forEach(t => {
+                document.getElementById(`card-${t}`).classList.remove('error-highlight');
+            });
+        }
+
+        // Хариуг шалгах
+        function checkAnswer() {
+            const target = LEVELS[state.level];
+            let isCorrect = true;
+
+            if (state.p !== target.p) {
+                document.getElementById('card-p').classList.add('error-highlight');
+                isCorrect = false;
+            }
+            if (state.n !== target.n) {
+                document.getElementById('card-n').classList.add('error-highlight');
+                isCorrect = false;
+            }
+            if (state.e !== target.e) {
+                document.getElementById('card-e').classList.add('error-highlight');
+                isCorrect = false;
+            }
+
+            if (isCorrect) {
+                state.streak++;
+                state.score += 100 + (state.streak * 10);
+                document.getElementById('score-display').textContent = state.score;
+                document.getElementById('streak-display').textContent = state.streak;
+                
+                spawnConfetti();
+
+                setTimeout(() => {
+                    state.level++;
+                    if (state.level < LEVELS.length) {
+                        loadLevel(state.level);
+                    } else {
+                        document.getElementById('final-score-text').textContent = `Нийт оноо: ${state.score}`;
+                        document.getElementById('win-modal').style.display = 'flex';
+                    }
+                }, 900);
+            } else {
+                state.streak = 0;
+                document.getElementById('streak-display').textContent = 0;
+            }
+        }
+
+        function restartGame() {
+            state.level = 0;
+            state.score = 0;
+            state.streak = 0;
+            document.getElementById('score-display').textContent = 0;
+            document.getElementById('streak-display').textContent = 0;
+            document.getElementById('win-modal').style.display = 'none';
+            loadLevel(0);
+        }
+
+        // Баярын гэрэлт бөөмс үүсгэх
+        function spawnConfetti() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const colors = ['#10b981', '#38bdf8', '#fbbf24', '#ff4757'];
+
+            for (let i = 0; i < 35; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 2 + Math.random() * 5;
+                state.particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    life: 1.0,
+                    color: colors[Math.floor(Math.random() * colors.length)]
+                });
+            }
+        }
+
+        // Анимэйшн зурах давталт
+        function animate() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Давхаргын радиусууд (дэлгэцэнд тааруулсан)
+            const maxR = Math.min(w, h) * 0.42;
+            const shell1R = maxR * 0.55;
+            const shell2R = maxR * 0.92;
+
+            // Электроны орбитууд зурах
+            [shell1R, shell2R].forEach((r, idx) => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.strokeStyle = idx === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(56, 189, 248, 0.15)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+
+            // Цөмийн гэрэлтэлт
+            if (state.nucleons.length > 0) {
+                const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, 40);
+                grad.addColorStop(0, 'rgba(255, 71, 87, 0.25)');
+                grad.addColorStop(1, 'rgba(255, 71, 87, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Цөмийн протон ба нейтронууд зурах
+            const jitter = Math.sin(state.angle * 4) * 0.8;
+            state.nucleons.forEach((nuc, i) => {
+                const nx = cx + nuc.x + (i % 2 === 0 ? jitter : -jitter);
+                const ny = cy + nuc.y + (i % 2 === 0 ? -jitter : jitter);
+
+                ctx.beginPath();
+                ctx.arc(nx, ny, 7.5, 0, Math.PI * 2);
+                
+                if (nuc.type === 'p') {
+                    ctx.fillStyle = '#ff4757';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ff8a93';
+                } else {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fill();
+                    ctx.strokeStyle = '#cbd5e1';
+                }
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            });
+
+            // Электронуудыг давхаргад хуваарилах (1-р давхарга: 2, 2-р давхарга: 8, 3-р: 2)
+            const shell1Count = Math.min(state.e, 2);
+            const shell2Count = Math.max(0, state.e - 2);
+
+            // 1-р давхаргын электронууд
+            for (let i = 0; i < shell1Count; i++) {
+                const a = state.angle * 1.5 + (i * Math.PI * 2) / shell1Count;
+                drawElectron(cx + Math.cos(a) * shell1R, cy + Math.sin(a) * shell1R);
+            }
+
+            // 2-р давхаргын электронууд
+            for (let i = 0; i < shell2Count; i++) {
+                const a = -state.angle * 0.9 + (i * Math.PI * 2) / shell2Count;
+                drawElectron(cx + Math.cos(a) * shell2R, cy + Math.sin(a) * shell2R);
+            }
+
+            // Баярын салют зурах
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.03;
+                if (pt.life <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+                ctx.globalAlpha = pt.life;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            state.angle += 0.02;
+            requestAnimationFrame(animate);
+        }
+
+        function drawElectron(x, y) {
+            ctx.beginPath();
+            ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            loadLevel(0);
+            animate();
+        };
+    </script>
+</body>
+</html>
